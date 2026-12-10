@@ -24,6 +24,63 @@ jobs:
           curl --fail --location --retry 3 --max-time 180 'https://github.com/manami-project/anime-offline-database/releases/download/2026-27/anime-offline-database-minified.json' -o public/catalog.json
           echo '395be786fb2f98f1fca9e963911b9332110098a080e7e2569902bbc5641d1a41  public/catalog.json' | sha256sum --check
           python -c "import json; d=json.load(open('public/catalog.json')); assert len(d['data'])>30000; print('Catalog rows:',len(d['data']))"
+      - name: Fetch and merge December 2026 catalog
+        run: |
+          curl --fail --location --retry 3 --max-time 180 'https://github.com/cedya77/anime-offline-database/releases/download/2026-49/anime-offline-database-minified.json' -o /tmp/catalog-december.json
+          echo 'c75b940212092f96fce05d0b4b4b130ead0780fa307005d10959e7d3f4f221bd  /tmp/catalog-december.json' | sha256sum --check
+          python - <<'PY'
+          import json, re
+          from collections import defaultdict
+          from pathlib import Path
+          path = Path('public/catalog.json')
+          old = json.loads(path.read_text())
+          new = json.loads(Path('/tmp/catalog-december.json').read_text())
+          assert isinstance(new.get('data'), list) and len(new['data']) > 30000
+          assert str(new.get('lastUpdate', '')) >= '2026-12-01'
+          rows = old['data']
+          source_index = defaultdict(set)
+          for i, row in enumerate(rows):
+              for url in row.get('sources', []):
+                  source_index[url].add(i)
+          def unique(values):
+              return list(dict.fromkeys(values))
+          added = updated = ambiguous = 0
+          for row in new['data']:
+              if not isinstance(row.get('title'), str) or not row['title'].strip():
+                  continue
+              hits = set()
+              for url in row.get('sources', []):
+                  hits.update(source_index.get(url, ()))
+              if len(hits) > 1:
+                  ambiguous += 1
+                  continue
+              if not hits:
+                  i = len(rows)
+                  rows.append(row)
+                  added += 1
+              else:
+                  i = next(iter(hits))
+                  prior = rows[i]
+                  merged = dict(prior)
+                  for key in ('status', 'duration', 'score', 'picture', 'thumbnail', 'studios', 'producers'):
+                      if row.get(key):
+                          merged[key] = row[key]
+                  for key in ('sources', 'synonyms', 'relatedAnime', 'tags'):
+                      merged[key] = unique(prior.get(key, []) + row.get(key, []))
+                  # Retain original title, format, year and episode count to keep old fallback IDs.
+                  rows[i] = merged
+                  updated += 1
+              for url in rows[i].get('sources', []):
+                  source_index[url].add(i)
+          old['lastUpdate'] = new['lastUpdate']
+          # Preserve the original license/repository metadata and record both exact source releases.
+          old['anivaultSources'] = [
+              'https://github.com/manami-project/anime-offline-database/releases/tag/2026-27',
+              'https://github.com/cedya77/anime-offline-database/releases/tag/2026-49'
+          ]
+          path.write_text(json.dumps(old, ensure_ascii=False, separators=(',', ':')))
+          print(f'Catalog rows: {len(rows)}; added: {added}; updated: {updated}; ambiguous skipped: {ambiguous}')
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
