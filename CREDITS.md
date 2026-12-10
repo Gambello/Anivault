@@ -6,3 +6,6 @@ TMDB: This product uses the TMDB API but is not endorsed or certified by TMDB. h
 Studio Ghibli: official stills linked from https://www.ghibli.jp/works/ under its common-sense use notice; copyright remains with respective owners. Verify permission for public deployment. No generative imagery.
 
 Catalog seed titles were curated; some metadata are incomplete or potentially duplicate alternate versions. No claims of comprehensive verification. No streaming content is hosted.
+
+## December 2026 catalog update
+AniVault combines the original Manami 2026-27 release with the continuation by cedya77, release 2026-49 (published 2026-12-06). [Updated source](https://github.com/cedya77/anime-offline-database/releases/tag/2026-49) · [License](https://github.com/cedya77/anime-offline-database/blob/2026-49/LICENSE). Both source databases and the merged catalog.json remain available under ODbL 1.0 / DbCL 1.0. The deployment retains existing source identifiers when matching records and appends unmatched records; ambiguous matches are not merged. The application groups related titles for display without removing their metadata or private watch records. Image references do not grant rights to the images. The merged catalog is downloadable as catalog.json.
